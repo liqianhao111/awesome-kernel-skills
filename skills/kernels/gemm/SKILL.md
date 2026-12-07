@@ -72,11 +72,18 @@ Key AMD differences:
 ## Verification
 
 ```bash
-python skills/kernels/gemm/test_gemm.py
+python skills/kernels/gemm/test_gemm.py --sizes 128,256,512
 ```
 
-- Correctness: `torch.allclose(triton_result, torch.matmul(A, B), atol=1e-2, rtol=1e-2)` for FP16
+- The test compares the Triton kernel and `torch.matmul` (cuBLAS/cuBLASLt on NVIDIA).
+- It also builds `cuda_gemm.cu` as an optional PyTorch C++/CUDA extension and checks/benchmarks the hand-written CUDA baseline.
+- The first run compiles the extension. Set `GEMM_CUDA_VERBOSE=1` to show build output; use `--no-cuda-extension` to skip it.
+- Correctness: compare each implementation with `torch.matmul` using FP16 tolerances.
 - Performance: report TFLOPS = `2*M*N*K / latency_s / 1e12`
+
+### Learning Baseline: Naive CUDA GEMM
+
+`cuda_gemm.cu` assigns one CUDA thread to each output element and accumulates the K loop in FP32. It deliberately does not use shared-memory tiling or Tensor Cores, so it is a simple correctness/learning baseline and is expected to be much slower than cuBLAS and the tuned Triton kernel. The benchmark caps this implementation at dimensions of 512; use `--sizes 128,256,512` to compare all implementations on the same square shapes. The extension requires a CUDA-enabled PyTorch install and a compatible local CUDA Toolkit with `nvcc`.
 
 ## Common Pitfalls
 
